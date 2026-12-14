@@ -1,0 +1,114 @@
+import random
+
+# ===== Variant parameters (change for your variant) =====
+USERS = ["Admin", "Nursultan", "Ivanov", "Petrov", "Sidorov"]   # first one is the administrator
+OBJECTS_COUNT = 5
+
+# Bits: 4 = Read, 2 = Write, 1 = Delegate Rights
+READ, WRITE, GRANT = 4, 2, 1
+RIGHTS = {"read": READ, "write": WRITE, "grant": GRANT}
+
+
+def rights_to_text(value):
+    if value == 0:
+        return "Full Denial"
+    if value == 7:
+        return "Full Access"
+    names = []
+    if value & READ:
+        names.append("Read")
+    if value & WRITE:
+        names.append("Write")
+    if value & GRANT:
+        names.append("Delegate Rights")
+    return ", ".join(names)
+
+
+def create_matrix():
+    matrix = {}
+    for i, user in enumerate(USERS):
+        if i == 0:
+            matrix[user] = [7] * OBJECTS_COUNT          # admin: full access
+        else:
+            matrix[user] = [random.randint(0, 7) for _ in range(OBJECTS_COUNT)]
+    return matrix
+
+
+def print_matrix(matrix):
+    print("\nAccess matrix:")
+    header = "Subject / Object".ljust(18) + "".join(f"Object{j + 1}".ljust(26) for j in range(OBJECTS_COUNT))
+    print(header)
+    for user, row in matrix.items():
+        print(user.ljust(18) + "".join(rights_to_text(v).ljust(26) for v in row))
+    print()
+
+
+def ask_object():
+    try:
+        num = int(input("Which object is the operation performed on? "))
+        if 1 <= num <= OBJECTS_COUNT:
+            return num - 1
+    except ValueError:
+        pass
+    print("Wrong object number.")
+    return None
+
+
+def session(matrix, user):
+    print("Identification succeeded. Welcome to the system.")
+    print("Your permissions:")
+    for j, value in enumerate(matrix[user]):
+        print(f"  Object{j + 1}: {rights_to_text(value)}")
+
+    while True:
+        cmd = input("Awaiting your commands> ").strip().lower()
+
+        if cmd == "quit":
+            print(f"Session for user {user} ended. Goodbye!\n")
+            return
+
+        elif cmd in ("read", "write"):
+            obj = ask_object()
+            if obj is None:
+                continue
+            if matrix[user][obj] & RIGHTS[cmd]:
+                print("Operation succeeded.")
+            else:
+                print("Operation denied. You do not have permission to perform this action.")
+
+        elif cmd == "grant":
+            obj = ask_object()
+            if obj is None:
+                continue
+            right = input("Which right is being granted? ").strip().lower()
+            target = input("To which user is the right being granted? ").strip()
+            if right not in RIGHTS or target not in matrix:
+                print("Wrong right or user.")
+                continue
+            # user must have Delegate Rights and the right itself
+            if matrix[user][obj] & GRANT and matrix[user][obj] & RIGHTS[right]:
+                matrix[target][obj] |= RIGHTS[right]
+                print("Operation succeeded.")
+            else:
+                print("Operation denied. You do not have permission to perform this action.")
+
+        elif cmd == "matrix":
+            print_matrix(matrix)
+
+        else:
+            print("Unknown command. Use: read, write, grant, matrix, quit")
+
+
+def main():
+    matrix = create_matrix()
+    print_matrix(matrix)
+    while True:
+        user = input("User: ").strip()
+        if user in matrix:
+            session(matrix, user)
+        else:
+            print("Identification failed. Unknown user.\n")
+
+
+if __name__ == "__main__":
+    main()
